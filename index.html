@@ -5147,6 +5147,94 @@ function initAssets() {
 }
 
 // ════════ Materials: the three themes, set out for tavla ════════
+// ════════ Leather: a pebble-grain hide for the wooden case ════════
+// One tileable patch of grain (LEATHER_MM wide), drawn once at load: jittered cells give the pebbles, the seams between
+// them become the creases; colour, roughness and a normal map all come from the same height field.
+const LEATHER_MM = 44;
+function leatherMaps(base, N = 512) {
+  const CELLS = 36, pts = [];
+  let seed = 9;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) pts.push([(i + 0.15 + 0.7 * rnd()) / CELLS, (j + 0.15 + 0.7 * rnd()) / CELLS, rnd()]);
+  // value noise that wraps, for the slow mottling of the hide and the fine pores
+  const vnoise = (f) => { const g = new Float32Array(f * f).map(() => rnd()); return (x, y) => {
+    x *= f; y *= f; const xi = Math.floor(x), yi = Math.floor(y), tx = x - xi, ty = y - yi, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+    const at = (a, b) => g[((b % f + f) % f) * f + ((a % f + f) % f)];
+    return (at(xi, yi) * (1 - sx) + at(xi + 1, yi) * sx) * (1 - sy) + (at(xi, yi + 1) * (1 - sx) + at(xi + 1, yi + 1) * sx) * sy; }; };
+  const slow = vnoise(3), mid = vnoise(9), fine = vnoise(96);
+  const H = new Float32Array(N * N), T = new Float32Array(N * N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = (x + 0.5) / N, v = (y + 0.5) / N, ci = Math.floor(u * CELLS), cj = Math.floor(v * CELLS);
+    let f1 = 9, f2 = 9, tone = 0;
+    for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
+      const ii = (ci + di + CELLS) % CELLS, jj = (cj + dj + CELLS) % CELLS, q = pts[jj * CELLS + ii];
+      const dx = q[0] + Math.floor((ci + di) / CELLS) - u, dy = q[1] + Math.floor((cj + dj) / CELLS) - v;
+      // pebbles are a little stretched along the hide, as real grain is
+      const d = Math.sqrt(dx * dx * 0.8 + dy * dy * 1.25) * CELLS;
+      if (d < f1) { f2 = f1; f1 = d; tone = q[2]; } else if (d < f2) f2 = d;
+    }
+    const seam = Math.min(1, (f2 - f1) / 0.5), crease = 1 - seam;          // 1 deep in a crease between two pebbles
+    const dome = Math.sqrt(Math.max(0, 1 - Math.min(1, f1 / 0.75) ** 2));
+    const k = y * N + x;
+    H[k] = 0.5 * seam * seam * (3 - 2 * seam) + 0.18 * dome + 0.1 * (fine(u, v) - 0.5) + 0.12 * (mid(u, v) - 0.5);
+    T[k] = 0.85 * (slow(u, v) - 0.5) + 0.35 * (tone - 0.5) + 0.25 * (mid(u, v) - 0.5) - 0.6 * crease * crease;
+  }
+  const mkCanvas = () => { const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); return [c, g, g.createImageData(N, N)]; };
+  const [cc, gc, ic] = mkCanvas(), [cn, gn, inn] = mkCanvas(), [cr, gr, ir] = mkCanvas();
+  const b = new THREE.Color(base), hsl = {}; b.getHSL(hsl);
+  const tmp = new THREE.Color();
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const k = y * N + x, o = k * 4, t = T[k];
+    tmp.setHSL(hsl.h + t * 0.012, Math.min(1, hsl.s * (1 + t * 0.12)), Math.max(0, hsl.l * (1 + t * 0.32)));
+    ic.data[o] = tmp.r * 255; ic.data[o + 1] = tmp.g * 255; ic.data[o + 2] = tmp.b * 255; ic.data[o + 3] = 255;
+    const at = (a, c) => H[((c + N) % N) * N + ((a + N) % N)];
+    const dx = (at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1)) - (at(x - 1, y - 1) + 2 * at(x - 1, y) + at(x - 1, y + 1));
+    const dy = (at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1)) - (at(x - 1, y - 1) + 2 * at(x, y - 1) + at(x + 1, y - 1));
+    const s = 1.3, nx = -dx * s, ny = dy * s, l = Math.hypot(nx, ny, 1);
+    inn.data[o] = (nx / l * 0.5 + 0.5) * 255; inn.data[o + 1] = (ny / l * 0.5 + 0.5) * 255; inn.data[o + 2] = (1 / l * 0.5 + 0.5) * 255; inn.data[o + 3] = 255;
+    // the tops of the pebbles are burnished by hands, the creases stay dry and matt
+    const r = Math.min(1, Math.max(0, 0.9 - 0.22 * H[k] + 0.08 * (fine(x / N, y / N) - 0.5)));
+    ir.data[o] = ir.data[o + 1] = ir.data[o + 2] = r * 255; ir.data[o + 3] = 255;
+  }
+  gc.putImageData(ic, 0, 0); gn.putImageData(inn, 0, 0); gr.putImageData(ir, 0, 0);
+  const tex = (c, srgb) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = 1000;   // RepeatWrapping (not exported by the bundled build)
+    t.anisotropy = 8;
+    t.repeat.set(1 / LEATHER_MM, 1 / LEATHER_MM); return t; };
+  return { map: tex(cc, true), normalMap: tex(cn, false), roughnessMap: tex(cr, false) };
+}
+const leatherCache = {};
+function leather(base) {
+  const t = leatherCache[base] ??= leatherMaps(base);           // frame and bar share one set of maps
+  return phys({ color: 0xffffff, map: t.map, normalMap: t.normalMap, normalScale: new THREE.Vector2(0.65, 0.65), roughnessMap: t.roughnessMap, roughness: 1,
+    sheen: 0.3, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x8a5a3a), clearcoat: 0.06, clearcoatRoughness: 0.5 });
+}
+// saddle stitching: short waxed-thread stitches along a rounded rectangle, set slightly into the leather
+const stitchGeo = new THREE.SphereGeometry(1, 10, 6).scale(1.4, 0.3, 0.34);        // a slim grain of thread, 2.7 mm long
+function stitches(mat, rows) {
+  const xf = [];
+  for (const { cx = 0, cz = 0, hw, hd, r = 2, y, gap = 4, skip = () => false } of rows) {
+    // walk the outline: four straight runs joined by quarter circles
+    const segs = [], L = [];
+    const add = (f, len) => { segs.push([f, len]); L.push(len); };
+    const sx = hw - r, sz = hd - r, arc = Math.PI * r / 2;
+    add((t) => [-sx + 2 * sx * t, hd, 0], 2 * sx); add((t) => { const a = Math.PI / 2 - t * Math.PI / 2; return [sx + r * Math.cos(a), sz + r * Math.sin(a), -t * Math.PI / 2]; }, arc);
+    add((t) => [hw, sz - 2 * sz * t, -Math.PI / 2], 2 * sz); add((t) => { const a = -t * Math.PI / 2; return [sx + r * Math.cos(a), -sz + r * Math.sin(a), -Math.PI / 2 - t * Math.PI / 2]; }, arc);
+    add((t) => [sx - 2 * sx * t, -hd, Math.PI], 2 * sx); add((t) => { const a = -Math.PI / 2 - t * Math.PI / 2; return [-sx + r * Math.cos(a), -sz + r * Math.sin(a), Math.PI - t * Math.PI / 2]; }, arc);
+    add((t) => [-hw, -sz + 2 * sz * t, Math.PI / 2], 2 * sz); add((t) => { const a = Math.PI - t * Math.PI / 2; return [-sx + r * Math.cos(a), sz + r * Math.sin(a), Math.PI / 2 - t * Math.PI / 2]; }, arc);
+    const total = L.reduce((a, b) => a + b, 0), n = Math.round(total / gap);
+    for (let i = 0; i < n; i++) {
+      let d = (i + 0.5) * total / n, k = 0; while (d > L[k]) d -= L[k++];
+      const [x, z, a] = segs[k][0](d / L[k]), px = cx + x, pz = cz + z;
+      if (skip(px, pz)) continue;
+      // a saddle stitch leans a little; and the rows run anticlockwise, so the heading is -a
+      xf.push(new THREE.Matrix4().compose(new THREE.Vector3(px, y, pz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -a + 0.22, 0)), new THREE.Vector3(1, 1, 1)));
+    }
+  }
+  // one merged mesh: a few thousand tiny stitches in a single draw
+  const m = new THREE.Mesh(merge(xf.map(x => stitchGeo.clone().applyMatrix4(x))), mat); m.castShadow = false; m.receiveShadow = true;
+  return m;
+}
+
 function themes(prof) {
   const wood = (o, p = {}) => solid(Object.assign({ roughness: 0.4, clearcoat: 0.7, clearcoatRoughness: 0.12 }, p), 'wood', o);
   const marble = (o, p = {}) => solid(Object.assign({ roughness: 0.1 }, p), 'marble', o);
@@ -5160,10 +5248,12 @@ function themes(prof) {
       field: wood({ a: 0xb27c4a, b: 0x5e3a1e, ring: 0.42, warp: 9, contrast: 0.5, axis: 1, pith: [140, 600], seed: [11, 3, 7], refl: true, pore: 0.7, scale: 0.5 }),
       ptA: wood({ a: 0xeed3a0, b: 0xc89c5c, ring: 0.5, warp: 9, contrast: 0.42, axis: 1, pith: [90, 220], seed: [20, 8, 30], refl: true, pore: 0.7 }),
       ptB: solid({ color: 0x120d0a, roughness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.1 }, 'wood', { a: 0x1d140e, b: 0x050403, ring: 0.6, warp: 6, contrast: 0.5, axis: 1, pith: [40, 200], seed: [7, 77, 1], refl: true, pore: 0.3 }),
-      frame: wood({ a: 0x6a4329, b: 0x2a170c, ring: 0.28, warp: 11, contrast: 0.66, axis: 1, pith: [60, 260], seed: [5, 5, 5], pore: 0.6 }),
-      bar: wood({ a: 0x6a4329, b: 0x2a170c, ring: 0.28, warp: 11, contrast: 0.66, axis: 0, pith: [60, 260], seed: [50, 15, 5], pore: 0.6 }),
+      // the case is wrapped in dark brown pebble-grain leather with saddle stitching; the numbers are gold foil
+      frame: leather(0x4a2a19),
+      bar: leather(0x4a2a19),
+      stitch: phys({ color: 0xc9ad7e, roughness: 0.85, sheen: 0.3, sheenColor: new THREE.Color(0xf0dcb4) }),
       string: solid({ color: 0xe6cf9c, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.1 }, null, { refl: true }),
-      ink: { color: 0xe6cf9c, roughness: 0.4 },
+      ink: { color: 0xd8b56e, metalness: 1, roughness: 0.32 },
       dieBody: solid({ color: 0xf2eadb, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.12 }), pip: phys({ color: 0x120d0a, roughness: 0.5 }),
       metal: brass(false),
     },
@@ -5449,6 +5539,15 @@ function buildBoard(id) {
   const brand = label('ORVIK', 5.2, th.ink, { weight: 500, track: 0.4 }); brand.rotation.x = -Math.PI / 2; brand.rotation.z = Math.PI / 2; brand.position.set(-(FX + FR / 2 + 0.5), TOP + RIM + 0.3, 0); boardGroup.add(brand);
   // a felt-lined tray beside the board for checkers borne off
   const tray = mk(slabFlat(2 * CR + 24, 2 * FZ + 8, 6, 3, 0.8), th.frame); tray.position.set(OX + 18 + CR, 0, 0); boardGroup.add(tray);
+  if (th.stitch) {
+    const nearHinge = (x, z) => Math.abs(x) < 6 && Math.abs(z) > FZ;
+    boardGroup.add(stitches(th.stitch, [
+      { hw: OX - 5, hd: OZ - 5, r: 4, y: TOP + RIM + 0.05, skip: nearHinge },                       // round the outside of the case
+      { hw: FX + 5, hd: FZ + 5, r: 2, y: TOP + RIM + 0.05, skip: nearHinge },                        // round the two wells
+      { hw: (BARW - 10) / 2 - 4, hd: FZ - 3 - 4, r: 1.5, y: TOP + RIM + 1.0 + 0.05 },               // along the bar
+      { cx: OX + 18 + CR, hw: CR + 12 - 4, hd: FZ + 4 - 4, r: 2.5, y: 3 + 0.05 },                     // round the tray
+    ]));
+  }
   for (const grp of [boardGroup, fieldGroup]) grp.traverse(o => { if (o.isMesh && o.castShadow) o.layers.enable(1); });
   renderer.shadowMap.needsUpdate = true;
 }
