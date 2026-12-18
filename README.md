@@ -8,7 +8,7 @@
 
 Tarayıcıda çalışan, gerçekçi görünümlü 3B bir tavla oyunu. [Satranç — Ahşap, Taş ve Cam](https://github.com/erenciracioglu-dotcom/chess-wood-stone-glass) ile aynı görsel dili kullanır. Tek bir HTML dosyası; kurulum, sunucu ya da internetten ek dosya gerekmez.
 
-- **Üç takım:** ahşap (ceviz kasa, akçaağaç ve abanoz hane, şimşir ve abanoz pul), siyah-beyaz mermer ve pirinç, buzlu ve dumanlı cam. Pullar, zarlar ve tahta her temada kendi malzemesinden.
+- **Üç takım:** ahşap (dikişli deri kaplı kasa ve altın varak numaralar, ceviz zemin, akçaağaç ve abanoz hane, şimşir ve abanoz pul), siyah-beyaz mermer ve pirinç, buzlu ve dumanlı cam. Pullar, zarlar ve tahta her temada kendi malzemesinden.
 - **Fizikli zarlar:** zarlar elde sallanır, tahtaya atılır; kenarlara, pullara ve birbirine çarparak yuvarlanır. Tahtanın hangi kanadına dokunursan zar oraya atılır.
 - **Rakip:** üç güç seviyesinde bilgisayar (Acemi, Rahat, Güçlü) ya da aynı cihazda iki oyuncu.
 - **Kurallar:** başlangıç zarı, kırma ve kırık pulu sokma, iki zarı da oynama zorunluluğu (tek zar oynanabiliyorsa büyüğü), pul toplama, mars (2 sayı). Katlama küpü yok.
@@ -22,7 +22,7 @@ Tarayıcıda çalışan, gerçekçi görünümlü 3B bir tavla oyunu. [Satranç 
 
 A photoreal 3D tavla (backgammon) game that runs in the browser, in the same visual language as [Chess in Wood, Stone & Glass](https://github.com/erenciracioglu-dotcom/chess-wood-stone-glass). One HTML file: nothing to install, no server, nothing fetched from the internet.
 
-- **Three sets:** wood (walnut case, maple and ebony points, boxwood and ebony checkers), black-and-white marble with brass, and frosted and smoked glass. Checkers, dice and board are made of each theme's own material.
+- **Three sets:** wood (stitched leather-wrapped case with gold-foil numbers, walnut field, maple and ebony points, boxwood and ebony checkers), black-and-white marble with brass, and frosted and smoked glass. Checkers, dice and board are made of each theme's own material.
 - **Physical dice:** the dice are shaken and thrown onto the board, and knock against the rim, the checkers and each other. Tap a side of the board to throw the dice there.
 - **Opponent:** the computer at three strengths (Beginner, Casual, Strong), or two players on one device.
 - **Rules:** opening roll, hitting and entering from the bar, using both dice when possible (the larger one if only one can be played), bearing off and gammons (2 points). No doubling cube.
